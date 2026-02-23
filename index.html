@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Survey</title>
+  <style>
+    :root{ --W:320px; --H:240px; --S:3; --fg:#e8e8e8; }
+    *{box-sizing:border-box}
+    body{
+      margin:0;height:100vh;display:grid;place-items:center;
+      background:#000;color:var(--fg);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;
+      overflow:hidden;
+    }
+
+    /* Вся "игровая" область */
+    .pixelWrap{
+      width:calc(var(--W)*var(--S));
+      height:calc(var(--H)*var(--S));
+      position:relative;
+      border-radius:18px;
+      overflow:hidden;
+      box-shadow:0 30px 90px rgba(0,0,0,.7);
+      filter:grayscale(1) contrast(1.25) brightness(.95);
+    }
+    .pixel{
+      width:var(--W);
+      height:var(--H);
+      transform:scale(var(--S));
+      transform-origin:top left;
+      position:absolute;
+      inset:0;
+      background:#111;
+    }
+
+    /* ✅ Финал: "летим вниз" всей сценой (без отдельного окна) */
+    .pixelWrap.finalFly .pixel{
+      animation: flyDown 4.2s ease-in forwards;
+    }
+    @keyframes flyDown{
+      0%   { transform: scale(var(--S)) translateY(0); }
+      35%  { transform: scale(calc(var(--S) * 1.05)) translateY(12px); }
+      70%  { transform: scale(calc(var(--S) * 1.15)) translateY(42px); }
+      100% { transform: scale(calc(var(--S) * 1.22)) translateY(74px); }
+    }
+
+    /* Виньетка + шум */
+    .vignette{
+      position:absolute;inset:-20%;
+      background:radial-gradient(circle at 50% 45%, rgba(0,0,0,0) 35%, rgba(0,0,0,.65) 70%, rgba(0,0,0,.95) 92%);
+      mix-blend-mode:multiply;opacity:.9;pointer-events:none;z-index:50;
+    }
+    .noise{
+      position:absolute;inset:0;
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,.02), rgba(255,255,255,.02) 1px, rgba(0,0,0,.02) 2px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,.015), rgba(255,255,255,.015) 1px, rgba(0,0,0,.015) 2px);
+      opacity:.35;pointer-events:none;z-index:55;
+      animation:noiseShift 140ms infinite steps(2,end);
+    }
+    @keyframes noiseShift{
+      0%{background-position:0 0,0 0}
+      50%{background-position:1px 0,0 1px}
+      100%{background-position:0 1px,1px 0}
+    }
+
+    /* Сцена */
+    .scene{
+      position:absolute;inset:0;
+      background:radial-gradient(280px 180px at 50% 20%, #3a3a3a 0%, #1a1a1a 55%, #090909 100%);
+    }
+    .back{
+      position:absolute;left:-30px;right:-30px;top:-10px;height:160px;
+      border-radius:140px / 70px;
+      background:radial-gradient(260px 120px at 50% 35%, #9a9a9a 0%, #4d4d4d 45%, #232323 80%, #101010 100%);
+    }
+    .desk{
+      position:absolute;left:-10px;right:-10px;bottom:-8px;height:110px;
+      background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,.12), rgba(0,0,0,.12) 2px, rgba(255,255,255,.02) 3px, rgba(255,255,255,.02) 6px),
+        linear-gradient(180deg, #6f6f6f 0%, #3f3f3f 22%, #1e1e1e 100%);
+      transform:perspective(600px) rotateX(18deg);
+      transform-origin:bottom center;
+      border-top:2px solid rgba(255,255,255,.12);
+    }
+
+    /* Часы */
+    .clock{
+      position:absolute;left:16px;bottom:38px;width:90px;height:28px;
+      background:#0c0c0c;border:1px solid rgba(255,255,255,.12);
+      border-radius:4px;
+      display:flex;align-items:center;justify-content:center;
+      font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+      font-size:16px;letter-spacing:1px;color:#dcdcdc;
+      box-shadow:0 8px 18px rgba(0,0,0,.5);
+      z-index:2;
+    }
+    .clock .pm{position:absolute;left:6px;top:6px;font-size:8px;opacity:.6}
+
+    .paper{
+      position:absolute;right:22px;bottom:44px;width:58px;height:36px;
+      background:linear-gradient(180deg,#dcdcdc,#7b7b7b);
+      border-radius:4px;transform:rotate(12deg);
+      box-shadow:0 10px 16px rgba(0,0,0,.45);
+      z-index:2;
+    }
+    .paper::after{
+      content:"";position:absolute;right:0;top:0;width:16px;height:16px;
+      background:linear-gradient(135deg, rgba(0,0,0,0) 50%, rgba(0,0,0,.22) 50%);
+      border-radius:0 4px 0 4px;
+    }
+
+    /* Папка */
+    .folder{
+      position:absolute;right:36px;bottom:52px;width:48px;height:28px;
+      background:linear-gradient(180deg,#cfcfcf,#7a7a7a);
+      border-radius:3px;transform:rotate(8deg);
+      box-shadow:0 12px 18px rgba(0,0,0,.5);
+      cursor:pointer;opacity:.95;z-index:3;
+    }
+    .folder::before{
+      content:"";position:absolute;left:6px;top:-6px;width:20px;height:10px;
+      background:linear-gradient(180deg,#d8d8d8,#8a8a8a);
+      border-radius:3px 3px 0 0;
+    }
+    .folder.locked{cursor:not-allowed;opacity:.35;pointer-events:none;}
+
+    /* Ноут */
+    .laptop{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:178px;height:122px;z-index:4;}
+    .screenFrame{
+      position:absolute;left:50%;top:0;width:118px;height:78px;
+      transform:translateX(-50%) perspective(600px) rotateX(10deg);
+      background:#0a0a0a;border:2px solid rgba(255,255,255,.18);
+      border-radius:6px;
+      box-shadow:0 18px 30px rgba(0,0,0,.55);
+      display:flex;align-items:center;justify-content:center;padding:6px;
+      z-index:3;
+    }
+
+    /* ✅ Внутри монитора */
+    .screenInner{
+      width:100%;height:100%;
+      background:#0f0f0f;border:1px solid rgba(255,255,255,.10);
+      border-radius:4px;
+      position:relative;
+      display:flex;flex-direction:column;
+      align-items:center;
+      text-align:center;
+      padding:8px 6px 6px;
+    }
+    .title{
+      font-size:12px;
+      line-height:1.05;
+      margin:0;
+      color:#f0f0f0;
+      text-shadow:0 1px 0 rgba(0,0,0,.8);
+    }
+    .qText{
+      width:100%;
+      font-size:10px;
+      opacity:.95;
+      line-height:1.18;
+      min-height:42px;
+      max-height:42px;
+      margin-top:2px;
+      padding:0 4px;
+      overflow:hidden;
+      white-space:normal;
+      overflow-wrap:break-word;
+    }
+
+    /* ✅ Кнопки всегда внизу монитора */
+    .btnRow{
+      position:absolute;
+      left:50%;
+      bottom:-18px;
+      transform:translateX(-50%);
+      display:flex;
+      flex-direction:column;
+      gap:3px;
+      width:54px;
+      margin:0;
+    }
+    .btn2{
+      height:11px;
+      background:#dcdcdc;
+      border:1px solid rgba(0,0,0,.7);
+      border-radius:2px;
+      color:#111;
+      font-size:9px;
+      font-family:ui-monospace,monospace;
+      display:grid;
+      place-items:center;
+      cursor:pointer;
+      user-select:none;
+    }
+    .btn2:active{transform:translateY(1px)}
+    .btn2.disabled{opacity:.35;pointer-events:none;}
+
+    .keyboard{
+      position:absolute;left:50%;bottom:0;width:176px;height:62px;
+      transform:translateX(-50%) perspective(600px) rotateX(60deg);
+      background:linear-gradient(180deg,#1a1a1a,#0a0a0a);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:8px 8px 10px 10px;
+      box-shadow:0 14px 25px rgba(0,0,0,.55);
+      overflow:hidden;z-index:2;
+    }
+    .keys{
+      position:absolute;inset:8px 10px;
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,.12), rgba(255,255,255,.12) 1px, rgba(0,0,0,0) 6px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,.12), rgba(255,255,255,.12) 1px, rgba(0,0,0,0) 8px);
+      opacity:.22;border-radius:6px;
+    }
+
+    /* Подсказка */
+    .toast{
+      position:absolute;left:50%;top:18px;transform:translateX(-50%);
+      z-index:26;background:rgba(0,0,0,.75);
+      border:1px solid rgba(255,255,255,.14);
+      border-radius:8px;padding:6px 10px;
+      font-size:12px;font-family:ui-monospace,monospace;
+      display:none;white-space:nowrap;
+    }
+    .toast.show{display:block;}
+
+    /* Папка-окно */
+    .folderModal{
+      position:absolute;inset:0;
+      display:none;place-items:center;
+      background:rgba(0,0,0,.78);
+      z-index:30;
+    }
+    .folderModal.show{display:grid;}
+    .folderPaper{
+      width:250px;height:150px;
+      background:linear-gradient(180deg,#dcdcdc,#7f7f7f);
+      border-radius:10px;border:1px solid rgba(0,0,0,.55);
+      padding:10px;color:#111;
+      font-family:ui-monospace,monospace;font-size:12px;
+      box-shadow:0 20px 80px rgba(0,0,0,.8);
+      position:relative;
+    }
+    .folderClose{
+      position:absolute;right:8px;bottom:8px;height:22px;padding:0 10px;border-radius:6px;
+      border:1px solid rgba(0,0,0,.4);background:#efefef;cursor:pointer;font-size:11px;
+    }
+
+    /* Свет */
+    .lightOff{
+      position:absolute;inset:0;
+      background:radial-gradient(140px 90px at 50% 60%, rgba(255,255,255,.10), rgba(0,0,0,.92) 70%, rgba(0,0,0,.98) 100%);
+      z-index:10;display:none;pointer-events:none;
+    }
+    .lightOff.show{display:block;}
+    .laptopGlow{
+      position:absolute;left:50%;bottom:78px;transform:translateX(-50%);
+      width:180px;height:120px;
+      background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.10), rgba(0,0,0,0) 70%);
+      z-index:11;display:none;pointer-events:none;
+    }
+    .laptopGlow.show{display:block;}
+
+    /* ✅ Правда + финальный текст ВНЕ .pixel (поэтому не обрежется) */
+    .truthLayer{
+      position:absolute;inset:0;
+      z-index:80;
+      pointer-events:none;
+      opacity:0;
+      transition:opacity 1200ms ease;
+    }
+    .truthLayer.show{opacity:1;}
+    .truthLayer img{
+      position:absolute;
+      left:50%;top:50%;
+      transform:translate(-50%,-50%) scale(1.08);
+      width:120%;
+      height:auto;
+      opacity:.95;
+    }
+
+    .finalText{
+      position:absolute;
+      left:50%;
+      top:78%;
+      transform:translate(-50%,-50%);
+      width:86%;
+      text-align:center;
+
+      font-family:ui-monospace,monospace;
+      font-size:24px;
+      font-weight:700;
+      color:#fff;
+      text-shadow:
+        0 0 8px rgba(255,255,255,.85),
+        0 2px 0 rgba(0,0,0,.95);
+
+      opacity:0;
+      transition:opacity 1200ms ease, transform 1200ms ease;
+      z-index:90;
+      pointer-events:none;
+    }
+    .finalText.show{
+      opacity:1;
+      transform:translate(-50%,-50%) translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+  <div class="pixelWrap" id="wrap">
+    <div class="pixel">
+      <div class="scene" id="scene">
+        <div class="back"></div>
+        <div class="desk"></div>
+
+        <div class="clock">
+          <span class="pm" id="pm">PM</span>
+          <span id="clock">--:--</span>
+        </div>
+
+        <div class="paper"></div>
+        <div class="folder locked" id="folder" title="Папка"></div>
+
+        <div class="laptopGlow" id="laptopGlow"></div>
+        <div class="lightOff" id="lightOff"></div>
+
+        <div class="toast" id="toast">...</div>
+
+        <div class="laptop">
+          <div class="screenFrame">
+            <div class="screenInner">
+              <div class="title" id="screenTitle">Start Survey?</div>
+              <div class="qText" id="qText"></div>
+              <div class="btnRow">
+                <div class="btn2" id="yesBtn">YES</div>
+                <div class="btn2" id="noBtn">NO</div>
+              </div>
+            </div>
+          </div>
+          <div class="keyboard"><div class="keys"></div></div>
+        </div>
+
+        <div class="folderModal" id="folderModal">
+          <div class="folderPaper">
+            <div id="folderText">...</div>
+            <button class="folderClose" id="folderClose">Закрыть</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ✅ ВНЕ pixel: не режется, всегда видно -->
+    <div class="truthLayer" id="truthLayer">
+      <img src="truth1.png" alt="truth">
+    </div>
+
+    <div class="finalText" id="finalText">
+      Я пытался тебе сказать, что это симуляция.<br>И я смог.
+    </div>
+
+    <div class="vignette"></div>
+    <div class="noise"></div>
+  </div>
+
+<script>
+  const wrap = document.getElementById('wrap');
+
+  const yesBtn = document.getElementById('yesBtn');
+  const noBtn  = document.getElementById('noBtn');
+  const qText = document.getElementById('qText');
+  const screenTitle = document.getElementById('screenTitle');
+
+  const toast = document.getElementById('toast');
+
+  const folder = document.getElementById('folder');
+  const folderModal = document.getElementById('folderModal');
+  const folderText = document.getElementById('folderText');
+  const folderClose = document.getElementById('folderClose');
+
+  const lightOff = document.getElementById('lightOff');
+  const laptopGlow = document.getElementById('laptopGlow');
+
+  const truthLayer = document.getElementById('truthLayer');
+  const finalText = document.getElementById('finalText');
+
+  let cameraGranted = localStorage.getItem("cameraGranted"); // "1"/"0"/null
+  let state = "START"; // START -> Q -> WAIT_FOLDER -> END
+  let qIndex = 0;
+
+  function disableButtons(dis){
+    yesBtn.classList.toggle('disabled', dis);
+    noBtn.classList.toggle('disabled', dis);
+  }
+
+  function showToast(msg, ms=1100){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(()=>toast.classList.remove('show'), ms);
+  }
+
+  function setLightOffFor24s(){
+    lightOff.classList.add('show');
+    laptopGlow.classList.add('show');
+    setTimeout(() => {
+      lightOff.classList.remove('show');
+      laptopGlow.classList.remove('show');
+    }, 24000);
+  }
+
+  // ✅ авто-уменьшение текста, чтобы не "плыл"
+  function fitQuestionText(el, text){
+    el.textContent = text;
+    let size = 10, min = 7;
+    el.style.fontSize = size + "px";
+    while(el.scrollHeight > el.clientHeight && size > min){
+      size--;
+      el.style.fontSize = size + "px";
+    }
+  }
+
+  function setScreenStart(){
+    screenTitle.textContent = "Start Survey?";
+    qText.textContent = "";
+    disableButtons(false);
+  }
+
+  function setScreenQuestion(i){
+    screenTitle.textContent = "Question";
+    fitQuestionText(qText, questions[i].text);
+    disableButtons(false);
+  }
+
+  async function requestCameraPermission(){
+    const isLocalhost = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    const isSecure = window.isSecureContext || isLocalhost;
+
+    if(!isSecure || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      cameraGranted = "0";
+      localStorage.setItem("cameraGranted", "0");
+      showToast("зачем я всероно тебя найду🤣🤣🤣🤣🤣.", 1400);
+      return false;
+    }
+
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:false });
+      stream.getTracks().forEach(t => t.stop());
+      cameraGranted = "1";
+      localStorage.setItem("cameraGranted", "1");
+      showToast("...я тебя вижу.", 900);
+      return true;
+    }catch(e){
+      cameraGranted = "0";
+      localStorage.setItem("cameraGranted", "0");
+      showToast("твой компьютер ДЕР... барахлит.", 1400);
+      return false;
+    }
+  }
+
+  // ✅ Финал: летим вниз + картинка + в конце текст
+  function finalFlyDown(){
+    state = "END";
+    disableButtons(true);
+    folder.classList.add('locked');
+
+    wrap.classList.add('finalFly');
+
+    // картинка появляется почти сразу
+    setTimeout(() => truthLayer.classList.add('show'), 350);
+
+    // текст появляется в конце
+    finalText.classList.remove('show');
+    setTimeout(() => finalText.classList.add('show'), 3300);
+  }
+
+  const questions = [
+    { text: "У вас сегодня хороший день?", onAnswer: async () => {} },
+    { text: "У вас много обязанностей?", onAnswer: async () => {} },
+    { text: "Оглянувшись вокруг, вам кажется знакомым это место?", onAnswer: async () => {} },
+    { text: "Кто-то есть в вашей комнате?", onAnswer: async () => {} },
+    { text: "Кто-то кроме вас знает ваше местоположение?", onAnswer: async () => {} },
+    { text: "У вас возникала паническая атака?", onAnswer: async () => {} },
+    { text: "Вы сомневаетесь в своем существовании?", onAnswer: async () => {} },
+
+    { text: "Вы боитесь тьмы?", onAnswer: async (ans) => {
+        if(ans === "NO"){
+          showToast("Вы испытываете страх.", 1200);
+          await new Promise(r=>setTimeout(r, 900));
+        }
+      }
+    },
+
+    { text: "Вы уверены?", onAnswer: async () => {} },
+    { text: "Вам когда-то снился сон, который казался реальностью?", onAnswer: async () => {} },
+    { text: "Вы чувствуете себя комфортно в своей комнате?", onAnswer: async () => {} },
+
+    { text: "Если свет погаснет, вы испугаетесь?", onAnswer: async () => { setLightOffFor24s(); } },
+    { text: "Вы убирали свой стол в последнее время?", onAnswer: async () => {} },
+
+    { text: "Разреши доступ к камере.", onAnswer: async () => {
+        await requestCameraPermission();
+        folder.classList.remove('locked');
+        state = "WAIT_FOLDER";
+        disableButtons(true);
+        screenTitle.textContent = "Question";
+        fitQuestionText(qText, "Теперь открой папку на своём столе.");
+      }
+    },
+
+    { text: "Есть ли у тебя родители?", onAnswer: async () => {} },
+    { text: "Вы часто думаете о своей смерти?", onAnswer: async () => {} },
+    { text: "Если вы внезапно пропали бы, кто-нибудь пришёл бы вас искать?", onAnswer: async () => {} },
+    { text: "Вы согласны, чтобы за вами наблюдали, пока вы отвечаете?", onAnswer: async () => {} },
+    { text: "Вы когда-нибудь хотели сделать что-то плохое, хотя знали, что это неправильно?", onAnswer: async () => {} },
+    { text: "Если вы закричите, кто-нибудь услышит?", onAnswer: async () => {} },
+    { text: "Вы знаете человека, который сейчас в рядом свами?", onAnswer: async () => {} },
+
+    { text: "Вы хотите знать правду?", onAnswer: async (ans) => {
+        if(ans === "YES") finalFlyDown();
+        else { showToast("Опрос закончен.", 1400); state="END"; disableButtons(true); }
+      }
+    },
+  ];
+
+  function startSurvey(){
+    qIndex = 0;
+    state = "Q";
+    setScreenQuestion(qIndex);
+  }
+
+  async function answer(ans){
+    if(state !== "Q") return;
+    if(yesBtn.classList.contains('disabled')) return;
+
+    disableButtons(true);
+    await questions[qIndex].onAnswer(ans);
+
+    if(state === "END") return;
+    if(state === "WAIT_FOLDER") return;
+
+    qIndex++;
+    if(qIndex >= questions.length){
+      state="END";
+      disableButtons(true);
+      return;
+    }
+    setScreenQuestion(qIndex);
+    disableButtons(false);
+  }
+
+  yesBtn.addEventListener('click', async () => {
+    if(yesBtn.classList.contains('disabled')) return;
+    if(state === "START"){ startSurvey(); return; }
+    await answer("YES");
+  });
+
+  noBtn.addEventListener('click', async () => {
+    if(noBtn.classList.contains('disabled')) return;
+    if(state === "START"){
+      state="END";
+      disableButtons(true);
+      showToast("Опаньки.", 1200);
+      return;
+    }
+    await answer("NO");
+  });
+
+  folder.addEventListener('click', () => {
+    if(folder.classList.contains('locked')) return;
+
+    folderText.textContent = (cameraGranted === "1")
+      ? "я тебя вижу."
+      : "твой компьютер ДЕР... барахлит.";
+
+    folderModal.classList.add('show');
+  });
+
+  folderClose.addEventListener('click', () => {
+    folderModal.classList.remove('show');
+    if(state === "WAIT_FOLDER"){
+      state = "Q";
+      disableButtons(false);
+      qIndex++;
+      setScreenQuestion(qIndex);
+    }
+  });
+
+  // Часы (UTC) — чтобы не зависели от часового пояса
+  const clockEl = document.getElementById('clock');
+  const pmEl = document.getElementById('pm');
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function tickClock(){
+    const d = new Date();
+    const h = d.getUTCHours();
+    const m = d.getUTCMinutes();
+    let hh = h % 12; if(hh === 0) hh = 12;
+    pmEl.textContent = (h >= 12) ? "PM" : "AM";
+    clockEl.textContent = `${hh}:${pad2(m)}`;
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  setScreenStart();
+</script>
+</body>
+</html>
